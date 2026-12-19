@@ -2,6 +2,8 @@
  * Hotkey Daemon sample config.h
  *
  * Author: aaronamk
+ * Copyright (c) 2021 Aaron Klein
+ * Copyright (c) 2026 The Silver Age
  */
 
 #ifndef CONFIG_H
@@ -15,7 +17,8 @@ typedef unsigned short key_code;
 struct binding {
 	const unsigned int mod_mask;
 	const key_code key;
-	const void *cmd;
+	const char *const *cmd;
+	int repeat;
 };
 
 /* Maximum number of keyboards to allow via the command line */
@@ -29,10 +32,10 @@ static const key_code mods[][2] = { { KEY_LEFTSHIFT, KEY_RIGHTSHIFT },
 
 /* masks */
 #define M_NONE  0
-#define M_SHIFT 0b1000
-#define M_ALT   0b0100
-#define M_META  0b0010
-#define M_CTRL  0b0001
+#define M_SHIFT (1u << 3)
+#define M_ALT   (1u << 2)
+#define M_META  (1u << 1)
+#define M_CTRL  (1u << 0)
 
 
 /* commands */
@@ -54,26 +57,23 @@ static const char *term[] = { "sh", "-c", "$TERMINAL", NULL };
 /* requires dmenu */
 static const char *launcher[] = { "dmenu_run", NULL };
 
-static const char *shutdown[] = { "shutdown", "now", NULL };
-
 /* bindings */
 /* https://www.kernel.org/doc/html/latest/input/event-codes.html */
 static const struct binding bindings[] = {
 	/* modifier mask         key code             command */
-	{ M_NONE,                KEY_VOLUMEUP,        vol_up },
-	{ M_NONE,                KEY_VOLUMEDOWN,      vol_down },
+	{ M_NONE,                KEY_VOLUMEUP,        vol_up, .repeat = 1 },
+	{ M_NONE,                KEY_VOLUMEDOWN,      vol_down, .repeat = 1 },
 	{ M_NONE,                KEY_MUTE,            vol_toggle_mute },
 
 	{ M_NONE,                KEY_NEXTSONG,        media_next },
 	{ M_NONE,                KEY_PREVIOUSSONG,    media_prev },
-	{ M_SHIFT,               KEY_NEXTSONG,        media_forward },
-	{ M_SHIFT,               KEY_PREVIOUSSONG,    media_backward },
+	{ M_SHIFT,               KEY_NEXTSONG,        media_forward, .repeat = 1 },
+	{ M_SHIFT,               KEY_PREVIOUSSONG,    media_backward, .repeat = 1 },
 	{ M_NONE,                KEY_PLAYPAUSE,       media_toggle_pause },
 
 	{ M_META,                KEY_ENTER,           term },
 	{ M_NONE,                KEY_LEFTMETA,        launcher },
-	{ M_NONE,                KEY_RIGHTMETA,       launcher },
-	{ M_CTRL|M_ALT,          KEY_DELETE,          shutdown }
+	{ M_NONE,                KEY_RIGHTMETA,       launcher }
 };
 
 #endif

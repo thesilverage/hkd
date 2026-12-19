@@ -1,13 +1,17 @@
 # Author: aaronamk
+# Copyright (c) 2021 Aaron Klein
+# Copyright (c) 2026 The Silver Age
 
-CC     = gcc
-INCS   = -I/usr/include/libevdev-1.0
-LIBS   = -L/usr/lib/ -levdev -pthread
-CFLAGS = -std=c11 -Wall -D_POSIX_C_SOURCE=200809L -O3
-PREFIX = /usr/local
+PREFIX ?= /usr/local
+CC ?= cc
+CFLAGS ?= -O2 -Wall -std=c99
+CPPFLAGS ?= -I/usr/include/libevdev-1.0
+LDLIBS ?= -levdev
 
-hkd:
-	$(CC) $(CFLAGS) -o hkd hkd.c ${INCS} ${LIBS}
+hkd: hkd.c config.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ hkd.c $(LDLIBS)
+
+all: hkd
 
 install: hkd
 	mkdir -p ${DESTDIR}${PREFIX}/bin
