@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/prctl.h>
 #include <sys/signalfd.h>
 #include <sys/syscall.h>
 #include <sys/sysmacros.h>
@@ -90,7 +91,8 @@ static bool launch(const struct binding *binding) {
 	int rc = posix_spawnattr_init(&attr);
 	if (!rc) {
 		rc = posix_spawnattr_setsigmask(&attr, &original_mask);
-		if (!rc) rc = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGMASK);
+		if (!rc) rc = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID |
+		                                      POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_RESETIDS);
 		if (!rc) rc = posix_spawnp(&pid, binding->cmd[0], NULL, &attr,
 		                           (char *const *)binding->cmd, environ);
 		posix_spawnattr_destroy(&attr);
@@ -303,6 +305,13 @@ static int usage(const char *name, int status) {
 }
 
 int main(int argc, char **argv) {
+	/* Prevent inspection of a privileged instance by the invoking user. */
+	if ((getgid() != getegid() || getuid() != geteuid()) &&
+	    prctl(PR_SET_DUMPABLE, 0L, 0L, 0L, 0L) < 0) {
+		perror("PR_SET_DUMPABLE");
+		return EXIT_FAILURE;
+	}
+
 	int opt, vt = 0, pid = 0;
 	bool all = false;
 	while ((opt = getopt(argc, argv, "at:p:hV")) != -1) {

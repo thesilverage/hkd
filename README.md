@@ -3,16 +3,26 @@ A hotkey daemon that operates directly on input devices.
 
 ## INSTALLATION
 
-```
+```sh
 sudo make install
 ```
 
 Dependencies: libevdev
 
 hkd must have read access to its input devices and read/write access to
-`/dev/uinput`, for instance by being run from a user in the `input` group.
-This is not completely without risk: access to all keyboard input may mean
-access to passwords. Do not take these risks unless you fully understand them.
+`/dev/uinput`. We recommend making hkd a setgid executable owned by a dedicated
+group with these permissions; processes spawned by hkd have their EUID and EGID
+reset to the real U/GID, so only hkd itself gets the permissions (users should
+not belong to the dedicated group). Assuming hkd is installed to
+`/usr/local/bin/`, and the dedicated group is `hkd`:
+
+```sh
+sudo chown root:hkd /usr/local/bin/hkd
+sudo chmod g+s /usr/local/bin/hkd
+```
+
+This must be repeated after every install. Note that by default this allows all
+users to run hkd, which is probably not suitable for multi-user systems.
 
 ## CONFIGURATION
 You configure hkd by editing `config.h`, recompiling, and restarting, like
