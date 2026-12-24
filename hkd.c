@@ -185,6 +185,44 @@ static int drain(struct keyboard *kb) {
 	}
 }
 
+/* Seed the clone from the drained input state, before forwarding new events. */
+static int copy_state(struct keyboard *kb) {
+	static const struct { unsigned type, count; } inputs[] = {
+		{ EV_KEY, KEY_CNT }, { EV_SW, SW_CNT }, { EV_ABS, ABS_MT_SLOT },
+	};
+	int rc, value;
+	for (size_t i = 0; i < LENGTH(inputs); i++) {
+		for (unsigned code = 0; code < inputs[i].count; code++) {
+			if (!libevdev_fetch_event_value(kb->input, inputs[i].type, code, &value)) continue;
+			rc = libevdev_uinput_write_event(kb->output, inputs[i].type, code, value);
+			if (rc < 0) return rc;
+		}
+	}
+
+	/* Slot-based multitouch has per-slot state. Restore the selected slot last. */
+	int slots = libevdev_get_num_slots(kb->input);
+	for (int slot = 0; slot < slots; slot++) {
+		rc = libevdev_uinput_write_event(kb->output, EV_ABS, ABS_MT_SLOT, slot);
+		if (rc < 0) return rc;
+		if (libevdev_fetch_slot_value(kb->input, slot, ABS_MT_TRACKING_ID, &value)) {
+			rc = libevdev_uinput_write_event(kb->output, EV_ABS, ABS_MT_TRACKING_ID, value);
+			if (rc < 0) return rc;
+		}
+		for (unsigned code = ABS_MT_SLOT + 1; code <= ABS_MAX; code++) {
+			if (code == ABS_MT_TRACKING_ID || !libevdev_fetch_slot_value(kb->input, slot, code, &value))
+				continue;
+			rc = libevdev_uinput_write_event(kb->output, EV_ABS, code, value);
+			if (rc < 0) return rc;
+		}
+	}
+	if (slots > 0) {
+		rc = libevdev_uinput_write_event(kb->output, EV_ABS, ABS_MT_SLOT,
+		                                libevdev_get_current_slot(kb->input));
+		if (rc < 0) return rc;
+	}
+	return libevdev_uinput_write_event(kb->output, EV_SYN, SYN_REPORT, 0);
+}
+
 static void disconnect_keyboard(struct keyboard *kb, struct pollfd *p) {
 	if (tap == kb) tap = NULL;
 	if (p->fd >= 0) close(p->fd); /* releases the exclusive grab */
@@ -231,8 +269,9 @@ static int connect_keyboard(struct keyboard *kb, struct pollfd *p, const char *p
 		if (++kb->busy == 3) fprintf(stderr, "%s: busy, retrying\n", path);
 		return kb->busy < 3 ? 50 : 1000;
 	}
-	if (rc == 0) kb->grabbed = true;
-	return rc;
+	if (rc < 0) return rc;
+	kb->grabbed = true;
+	return copy_state(kb);
 }
 
 static int64_t now_ms(void) {
